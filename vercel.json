@@ -1,0 +1,13 @@
+{
+  "buildCommand": "npm run build",
+  "devCommand": "next dev",
+  "installCommand": "npm install",
+  "framework": "other",
+  "env": [
+    {
+      "key": "ANTHROPIC_API_KEY",
+      "description": "Your Anthropic API key from console.anthropic.com",
+      "value": ""
+    }
+  ]
+}

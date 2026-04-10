@@ -1,0 +1,13 @@
+{
+  "name": "narrate-bi",
+  "version": "2.0.0",
+  "description": "AI-Powered Report Narrator with Claude",
+  "main": "NarrateBI_v2.html",
+  "scripts": {
+    "build": "echo 'Static site'",
+    "dev": "echo 'Static site'"
+  },
+  "keywords": ["ai", "reporting", "claude", "analytics"],
+  "author": "",
+  "license": "MIT"
+}

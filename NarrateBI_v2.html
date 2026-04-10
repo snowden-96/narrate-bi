@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NarrateBI – AI-Powered Report Narrator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0d0f;--bg2:#141417;--bg3:#1c1c21;--bg4:#222228;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--border3:rgba(255,255,255,0.2);
+  --amber:#EF9F27;--amber-dim:#BA7517;--amber-bg:rgba(239,159,39,0.09);--amber-bg2:rgba(239,159,39,0.16);
+  --text:#f0ede8;--text2:#9a9894;--text3:#555350;
+  --success:#1D9E75;--success-bg:rgba(29,158,117,0.1);
+  --red:#E24B4A;--red-bg:rgba(226,75,74,0.1);
+  --blue:#378ADD;--blue-bg:rgba(55,138,221,0.1);
+  --sidebar:52px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Instrument Sans',sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:14px}
+
+/* ─── Loading ─── */
+#screen-loading{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;flex-direction:column;gap:16px}
+.load-logo{font-size:22px;font-weight:600;letter-spacing:-0.02em}
+.load-logo span{color:var(--amber)}
+.load-bar{width:120px;height:2px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.load-fill{height:100%;background:var(--amber);border-radius:2px;animation:loadfill 1.2s ease forwards}
+@keyframes loadfill{from{width:0}to{width:100%}}
+
+/* ─── Auth Screen ─── */
+#screen-auth{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:90}
+.auth-card{width:380px;background:var(--bg2);border:0.5px solid var(--border2);border-radius:16px;padding:2.5rem}
+.auth-logo{display:flex;align-items:center;gap:10px;margin-bottom:2rem}
+.auth-logo-mark{width:32px;height:32px;border:1.5px solid var(--amber);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.auth-logo-mark svg{width:16px;height:16px;fill:var(--amber)}
+.auth-logo-text{font-size:17px;font-weight:600;letter-spacing:-0.02em}
+.auth-logo-text span{color:var(--amber)}
+.auth-tabs{display:flex;gap:0;margin-bottom:1.75rem;background:var(--bg3);border-radius:8px;padding:3px}
+.auth-tab{flex:1;padding:7px;text-align:center;font-size:13px;font-weight:500;cursor:pointer;border-radius:6px;color:var(--text2);transition:all 0.15s;border:none;background:transparent}
+.auth-tab.active{background:var(--bg2);color:var(--text);border:0.5px solid var(--border2)}
+.auth-field{margin-bottom:14px}
+.auth-field label{display:block;font-size:11px;font-weight:500;letter-spacing:0.07em;text-transform:uppercase;color:var(--text3);margin-bottom:6px}
+.auth-field input{width:100%;background:var(--bg3);border:0.5px solid var(--border2);border-radius:8px;color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:13.5px;padding:10px 13px;outline:none;transition:border-color 0.15s}
+.auth-field input:focus{border-color:var(--amber)}
+.auth-submit{width:100%;padding:12px;background:var(--amber);border:none;border-radius:9px;color:#0d0d0f;font-family:'Instrument Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;margin-top:6px;transition:opacity 0.15s}
+.auth-submit:hover{opacity:0.88}
+.auth-demo{width:100%;padding:10px;background:transparent;border:0.5px solid var(--border2);border-radius:9px;color:var(--text2);font-family:'Instrument Sans',sans-serif;font-size:13px;cursor:pointer;margin-top:10px;transition:all 0.15s}
+.auth-demo:hover{border-color:var(--border3);color:var(--text)}
+.auth-msg{font-size:12px;margin-top:10px;text-align:center;min-height:18px}
+.auth-msg.err{color:var(--red)}
+.auth-msg.ok{color:var(--success)}
+.auth-divider{text-align:center;font-size:11px;color:var(--text3);margin:12px 0;position:relative}
+.auth-divider::before{content:'';position:absolute;left:0;top:50%;width:40%;height:0.5px;background:var(--border)}
+.auth-divider::after{content:'';position:absolute;right:0;top:50%;width:40%;height:0.5px;background:var(--border)}
+
+/* ─── App Shell ─── */
+#app{display:none;height:100vh;overflow:hidden}
+.app-layout{display:flex;height:100%}
+
+/* ─── Sidebar ─── */
+#sidebar{width:var(--sidebar);background:var(--bg2);border-right:0.5px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px;flex-shrink:0;overflow:visible;position:relative;z-index:20}
+.sb-logo{width:32px;height:32px;border:1.5px solid var(--amber);border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;flex-shrink:0}
+.sb-logo svg{width:15px;height:15px;fill:var(--amber)}
+.sb-item{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text3);transition:all 0.15s;position:relative;border:none;background:transparent}
+.sb-item:hover{background:var(--bg3);color:var(--text2)}
+.sb-item.active{background:var(--amber-bg);color:var(--amber)}
+.sb-item svg{width:16px;height:16px}
+.sb-tooltip{position:absolute;left:calc(var(--sidebar) - 6px);top:50%;transform:translateY(-50%);background:var(--bg4);border:0.5px solid var(--border2);border-radius:6px;padding:5px 10px;font-size:12px;color:var(--text);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.12s;z-index:50}
+.sb-item:hover .sb-tooltip{opacity:1}
+.sb-spacer{flex:1}
+.sb-divider{width:28px;height:0.5px;background:var(--border);margin:4px 0}
+.sb-avatar{width:28px;height:28px;border-radius:50%;background:var(--amber-bg2);border:1.5px solid var(--amber-dim);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--amber);cursor:pointer;flex-shrink:0}
+.sb-plan{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);letter-spacing:0.06em;margin-top:4px}
+.plan-free{color:var(--text3)}
+.plan-pro{color:var(--amber)}
+.plan-team{color:var(--success)}
+
+/* ─── Content Area ─── */
+#content{flex:1;overflow:hidden;display:flex;flex-direction:column}
+
+/* ─── Top Bar ─── */
+.topbar{height:48px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;padding:0 1.5rem;gap:12px;flex-shrink:0}
+.topbar-title{font-size:13px;font-weight:500;color:var(--text)}
+.topbar-spacer{flex:1}
+.usage-pill{display:flex;align-items:center;gap:6px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);border:0.5px solid var(--border);border-radius:100px;padding:4px 10px}
+.usage-bar-wrap{width:40px;height:3px;background:var(--bg3);border-radius:2px}
+.usage-bar-fill{height:100%;background:var(--amber);border-radius:2px;transition:width 0.3s}
+.usage-bar-fill.warn{background:var(--red)}
+.btn-upgrade{font-size:11px;padding:5px 12px;background:var(--amber-bg);border:0.5px solid rgba(239,159,39,0.3);border-radius:100px;color:var(--amber);cursor:pointer;font-family:'Instrument Sans',sans-serif;font-weight:500;transition:all 0.15s}
+.btn-upgrade:hover{background:var(--amber-bg2)}
+
+/* ─── Views ─── */
+.view{display:none;flex:1;overflow:hidden}
+.view.active{display:flex}
+
+/* ═══ NARRATOR VIEW ═══ */
+#view-narrator{flex-direction:row}
+.nar-left{width:400px;border-right:0.5px solid var(--border);padding:1.5rem;display:flex;flex-direction:column;gap:1rem;overflow-y:auto;flex-shrink:0}
+.nar-right{flex:1;padding:1.5rem;display:flex;flex-direction:column;overflow:hidden}
+.field-label{font-size:10px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:6px;display:block}
+textarea,input,select{width:100%;background:var(--bg2);border:0.5px solid var(--border2);border-radius:8px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.7;padding:10px 13px;resize:vertical;outline:none;transition:border-color 0.15s}
+textarea:focus,input:focus,select:focus{border-color:var(--amber)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%235a5856' d='M5 7L1 3h8z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;cursor:pointer;font-family:'Instrument Sans',sans-serif;font-size:13px}
+select option{background:#1c1c21}
+textarea{min-height:150px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tone-pills{display:flex;flex-wrap:wrap;gap:7px}
+.tone-pill{font-size:11.5px;padding:5px 13px;border-radius:100px;border:0.5px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;transition:all 0.15s;font-family:'Instrument Sans',sans-serif}
+.tone-pill:hover{border-color:var(--amber-dim);color:var(--text)}
+.tone-pill.active{border-color:var(--amber);background:var(--amber-bg);color:var(--amber);font-weight:500}
+.btn-gen{width:100%;padding:12px;background:var(--amber);border:none;border-radius:9px;color:#0d0d0f;font-family:'Instrument Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:auto;transition:opacity 0.15s,transform 0.1s}
+.btn-gen:hover{opacity:0.88}
+.btn-gen:active{transform:scale(0.99)}
+.btn-gen:disabled{opacity:0.35;cursor:not-allowed;transform:none}
+
+/* Output area */
+.out-header{display:flex;align-items:center;gap:10px;margin-bottom:1rem;padding-bottom:0.75rem;border-bottom:0.5px solid var(--border);flex-shrink:0}
+.out-label{font-size:10px;font-family:'IBM Plex Mono',monospace;letter-spacing:0.06em;color:var(--text3);flex:1}
+.btn-sm{font-size:11.5px;padding:5px 12px;border-radius:6px;border:0.5px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:'Instrument Sans',sans-serif;transition:all 0.15s;white-space:nowrap}
+.btn-sm:hover{border-color:var(--border3);color:var(--text);background:var(--bg3)}
+.btn-sm.amber{border-color:rgba(239,159,39,0.3);color:var(--amber);background:var(--amber-bg)}
+.btn-sm.amber:hover{background:var(--amber-bg2)}
+.out-meta{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;flex-shrink:0}
+.meta-chip{font-family:'IBM Plex Mono',monospace;font-size:9.5px;padding:3px 9px;border-radius:4px;letter-spacing:0.05em}
+.meta-chip.type{background:var(--amber-bg);color:var(--amber);border:0.5px solid rgba(239,159,39,0.2)}
+.meta-chip.info{background:var(--bg3);color:var(--text2);border:0.5px solid var(--border)}
+.out-body{flex:1;overflow-y:auto;background:var(--bg2);border:0.5px solid var(--border2);border-radius:12px;padding:1.75rem 2rem}
+.out-body h2{font-family:'DM Serif Display',serif;font-size:24px;font-weight:400;line-height:1.3;margin-bottom:1.25rem;letter-spacing:-0.02em}
+.out-body h3{font-family:'DM Serif Display',serif;font-size:15px;font-weight:400;color:var(--amber);margin-top:1.5rem;margin-bottom:0.5rem;font-style:italic}
+.out-body p{font-size:14px;color:var(--text2);line-height:1.85;margin-bottom:0.7rem}
+.out-body strong{color:var(--text);font-weight:500}
+.out-body .hl{display:inline-block;background:var(--amber-bg2);color:var(--amber);border-radius:3px;padding:0 5px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;font-weight:500}
+.out-body ul{list-style:none;padding:0;margin:0.75rem 0}
+.out-body ul li{font-size:13.5px;color:var(--text2);line-height:1.7;padding:5px 0 5px 18px;position:relative;border-bottom:0.5px solid var(--border)}
+.out-body ul li::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:4px;height:4px;border-radius:50%;background:var(--amber)}
+.out-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:0.3}
+.out-empty svg{width:36px;height:36px;stroke:var(--text2)}
+.out-empty p{font-size:12.5px;color:var(--text2);text-align:center;max-width:200px;line-height:1.6}
+.cursor{display:inline-block;width:2px;height:15px;background:var(--amber);animation:blink 0.8s step-end infinite;vertical-align:text-bottom;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+.spinner{width:15px;height:15px;border:2px solid rgba(13,13,15,0.3);border-top-color:#0d0d0f;border-radius:50%;animation:spin 0.7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.err-box{background:var(--red-bg);border:0.5px solid rgba(226,75,74,0.25);border-radius:8px;padding:10px 14px;font-size:12.5px;color:#F09595}
+
+/* ═══ HISTORY VIEW ═══ */
+#view-history{flex-direction:column;padding:1.5rem;overflow-y:auto}
+.hist-head{display:flex;align-items:center;gap:12px;margin-bottom:1.25rem;flex-shrink:0}
+.hist-search{flex:1;max-width:320px;background:var(--bg2);border:0.5px solid var(--border2);border-radius:8px;color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:13px;padding:8px 13px;outline:none;transition:border-color 0.15s}
+.hist-search:focus{border-color:var(--amber)}
+.hist-filter{background:var(--bg2);border:0.5px solid var(--border2);border-radius:8px;color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:12.5px;padding:8px 32px 8px 12px;outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%235a5856' d='M5 7L1 3h8z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;cursor:pointer}
+.hist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.hist-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;padding:1.25rem;cursor:pointer;transition:all 0.15s;position:relative}
+.hist-card:hover{border-color:var(--border3);background:var(--bg3)}
+.hist-card-type{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:0.06em;color:var(--amber);background:var(--amber-bg);border:0.5px solid rgba(239,159,39,0.2);border-radius:4px;padding:2px 8px;display:inline-block;margin-bottom:8px}
+.hist-card-title{font-family:'DM Serif Display',serif;font-size:15px;font-weight:400;line-height:1.4;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hist-card-preview{font-size:12px;color:var(--text2);line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:10px}
+.hist-card-meta{display:flex;align-items:center;justify-content:space-between}
+.hist-card-date{font-size:11px;color:var(--text3);font-family:'IBM Plex Mono',monospace}
+.hist-card-actions{display:flex;gap:6px;opacity:0;transition:opacity 0.15s}
+.hist-card:hover .hist-card-actions{opacity:1}
+.btn-icon{width:26px;height:26px;border-radius:6px;border:0.5px solid var(--border2);background:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);transition:all 0.15s}
+.btn-icon:hover{background:var(--bg3);color:var(--text)}
+.btn-icon svg{width:12px;height:12px}
+.hist-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:3rem;opacity:0.3;grid-column:1/-1}
+.hist-empty svg{width:32px;height:32px;stroke:var(--text2)}
+.hist-shared-badge{position:absolute;top:10px;right:10px;background:var(--success-bg);border:0.5px solid rgba(29,158,117,0.25);border-radius:4px;padding:2px 7px;font-size:9.5px;font-family:'IBM Plex Mono',monospace;color:var(--success)}
+
+/* ═══ TEAM VIEW ═══ */
+#view-team{flex-direction:column;padding:1.5rem;overflow-y:auto;gap:1.25rem}
+.team-header{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.team-workspace-name{font-size:17px;font-weight:500;letter-spacing:-0.01em;flex:1}
+.team-section{background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;overflow:hidden}
+.team-section-head{padding:0.85rem 1.25rem;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.team-section-title{font-size:12px;font-weight:500;color:var(--text2);letter-spacing:0.03em}
+.member-row{display:flex;align-items:center;gap:10px;padding:0.75rem 1.25rem;border-bottom:0.5px solid var(--border)}
+.member-row:last-child{border-bottom:none}
+.member-avatar{width:32px;height:32px;border-radius:50%;background:var(--amber-bg2);border:1.5px solid var(--amber-dim);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--amber);flex-shrink:0}
+.member-info{flex:1}
+.member-name{font-size:13px;font-weight:500}
+.member-email{font-size:11px;color:var(--text3)}
+.member-role{font-size:10.5px;padding:3px 8px;border-radius:4px;font-family:'IBM Plex Mono',monospace;letter-spacing:0.04em}
+.role-owner{background:var(--amber-bg);color:var(--amber);border:0.5px solid rgba(239,159,39,0.2)}
+.role-member{background:var(--bg3);color:var(--text3);border:0.5px solid var(--border)}
+.shared-report-row{display:flex;align-items:center;gap:10px;padding:0.75rem 1.25rem;border-bottom:0.5px solid var(--border);cursor:pointer;transition:background 0.1s}
+.shared-report-row:hover{background:var(--bg3)}
+.shared-report-row:last-child{border-bottom:none}
+.shared-report-icon{width:28px;height:28px;border-radius:6px;background:var(--amber-bg);border:0.5px solid rgba(239,159,39,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.shared-report-icon svg{width:13px;height:13px;fill:var(--amber)}
+.shared-report-info{flex:1}
+.shared-report-title{font-size:13px;font-weight:500;display:-webkit-box;-webkit-line-clamp:1;line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.shared-report-meta{font-size:11px;color:var(--text3);font-family:'IBM Plex Mono',monospace}
+.team-needs-supabase{padding:2.5rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.team-needs-supabase svg{width:28px;height:28px;stroke:var(--text3)}
+.team-needs-supabase p{font-size:12.5px;color:var(--text2);max-width:260px;line-height:1.6}
+
+/* ═══ CONNECTIONS VIEW ═══ */
+#view-connections{flex-direction:column;padding:1.5rem;overflow-y:auto;gap:1rem}
+.conn-intro{font-size:13px;color:var(--text2);max-width:520px;line-height:1.7;margin-bottom:0.25rem}
+.conn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.conn-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;padding:1.25rem;transition:border-color 0.15s}
+.conn-card:hover{border-color:var(--border2)}
+.conn-card-head{display:flex;align-items:center;gap:10px;margin-bottom:0.85rem}
+.conn-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.conn-icon.pbi{background:rgba(244,180,0,0.1);border:0.5px solid rgba(244,180,0,0.2)}
+.conn-icon.looker{background:rgba(66,133,244,0.1);border:0.5px solid rgba(66,133,244,0.2)}
+.conn-icon.csv{background:var(--success-bg);border:0.5px solid rgba(29,158,117,0.2)}
+.conn-icon svg{width:18px;height:18px}
+.conn-name{font-size:14px;font-weight:500}
+.conn-status{font-size:10.5px;font-family:'IBM Plex Mono',monospace;margin-top:1px}
+.conn-status.connected{color:var(--success)}
+.conn-status.disconnected{color:var(--text3)}
+.conn-desc{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:1rem}
+.conn-expand{display:none;flex-direction:column;gap:10px;padding-top:10px;border-top:0.5px solid var(--border)}
+.conn-expand.open{display:flex}
+.conn-instructions{font-size:11.5px;color:var(--text2);line-height:1.7;background:var(--bg3);border-radius:7px;padding:10px 12px}
+.conn-instructions ol{padding-left:16px}
+.conn-instructions li{margin-bottom:4px}
+.conn-instructions code{font-family:'IBM Plex Mono',monospace;font-size:10.5px;background:var(--bg2);padding:1px 5px;border-radius:3px;color:var(--amber)}
+.conn-field{display:flex;gap:8px}
+.conn-field input{flex:1;font-size:12.5px;padding:8px 12px}
+.btn-conn{padding:8px 16px;border-radius:7px;border:none;background:var(--amber);color:#0d0d0f;font-family:'Instrument Sans',sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:opacity 0.15s}
+.btn-conn:hover{opacity:0.88}
+.btn-conn.secondary{background:transparent;border:0.5px solid var(--border2);color:var(--text2)}
+.btn-conn.secondary:hover{border-color:var(--border3);color:var(--text);background:var(--bg3);opacity:1}
+.pbi-reports-list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.pbi-report-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg3);border-radius:7px;cursor:pointer;border:0.5px solid transparent;transition:all 0.15s}
+.pbi-report-item:hover{border-color:var(--amber-dim);background:var(--amber-bg)}
+.pbi-report-name{font-size:12.5px;flex:1}
+.pbi-report-ws{font-size:10.5px;color:var(--text3);font-family:'IBM Plex Mono',monospace}
+
+/* ═══ SETTINGS VIEW ═══ */
+#view-settings{flex-direction:column;padding:1.5rem;overflow-y:auto;gap:1.25rem}
+.settings-section{background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;overflow:hidden}
+.settings-head{padding:0.85rem 1.25rem;border-bottom:0.5px solid var(--border)}
+.settings-head h3{font-size:13px;font-weight:500;color:var(--text)}
+.settings-head p{font-size:11.5px;color:var(--text3);margin-top:2px}
+.settings-body{padding:1.25rem;display:flex;flex-direction:column;gap:12px}
+.settings-field{display:flex;flex-direction:column;gap:6px}
+.settings-field label{font-size:10px;font-weight:500;letter-spacing:0.07em;text-transform:uppercase;color:var(--text3)}
+.settings-field input{font-size:12.5px;padding:9px 12px;background:var(--bg3);border:0.5px solid var(--border2);border-radius:8px;color:var(--text);font-family:'Instrument Sans',sans-serif;outline:none;transition:border-color 0.15s}
+.settings-field input:focus{border-color:var(--amber)}
+.sql-block{font-family:'IBM Plex Mono',monospace;font-size:10.5px;line-height:1.7;background:var(--bg3);border:0.5px solid var(--border);border-radius:7px;padding:12px;color:var(--text2);overflow-x:auto;white-space:pre}
+.plan-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.plan-card{background:var(--bg3);border:0.5px solid var(--border);border-radius:10px;padding:1rem;text-align:center;cursor:pointer;transition:all 0.15s}
+.plan-card.current{border-color:var(--amber);background:var(--amber-bg)}
+.plan-card:hover:not(.current){border-color:var(--border3)}
+.plan-name{font-size:13px;font-weight:600;margin-bottom:4px}
+.plan-price{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:500;color:var(--amber);margin-bottom:6px}
+.plan-features{font-size:11px;color:var(--text2);line-height:1.7}
+
+/* ─── Modals ─── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:80;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg2);border:0.5px solid var(--border2);border-radius:16px;padding:2rem;width:480px;max-width:90vw;max-height:85vh;overflow-y:auto;position:relative}
+.modal-title{font-size:16px;font-weight:500;margin-bottom:1.5rem}
+.modal-close{position:absolute;top:1rem;right:1rem;width:28px;height:28px;border-radius:6px;border:0.5px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
+.modal-close:hover{background:var(--bg3);color:var(--text)}
+.modal-actions{display:flex;gap:8px;margin-top:1.5rem;justify-content:flex-end}
+
+/* Preview modal */
+#modal-preview .modal{width:640px}
+.preview-report{background:var(--bg3);border:0.5px solid var(--border);border-radius:10px;padding:1.5rem;max-height:400px;overflow-y:auto}
+.preview-report h2{font-family:'DM Serif Display',serif;font-size:20px;font-weight:400;margin-bottom:1rem}
+.preview-report h3{font-family:'DM Serif Display',serif;font-size:14px;font-weight:400;color:var(--amber);margin-top:1.25rem;margin-bottom:0.4rem;font-style:italic}
+.preview-report p{font-size:13px;color:var(--text2);line-height:1.8;margin-bottom:0.6rem}
+.preview-report strong{color:var(--text);font-weight:500}
+.preview-report ul{list-style:none;padding:0;margin:0.5rem 0}
+.preview-report ul li{font-size:12.5px;color:var(--text2);padding:4px 0 4px 16px;position:relative;border-bottom:0.5px solid var(--border)}
+.preview-report ul li::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:4px;height:4px;border-radius:50%;background:var(--amber)}
+
+/* Upgrade modal */
+#modal-upgrade .modal{width:400px;text-align:center}
+.upgrade-icon{width:52px;height:52px;border-radius:14px;background:var(--amber-bg);border:1.5px solid rgba(239,159,39,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem}
+.upgrade-icon svg{width:24px;height:24px;fill:var(--amber)}
+.upgrade-title{font-family:'DM Serif Display',serif;font-size:22px;margin-bottom:0.5rem}
+.upgrade-sub{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:1.5rem}
+.upgrade-features{text-align:left;background:var(--bg3);border-radius:9px;padding:1rem;margin-bottom:1.5rem}
+.upgrade-feature{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0}
+.upgrade-feature-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex-shrink:0}
+.btn-full{width:100%;padding:12px;background:var(--amber);border:none;border-radius:9px;color:#0d0d0f;font-family:'Instrument Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:opacity 0.15s;margin-bottom:8px}
+.btn-full:hover{opacity:0.88}
+.btn-full.secondary{background:transparent;border:0.5px solid var(--border2);color:var(--text2)}
+.btn-full.secondary:hover{background:var(--bg3);opacity:1}
+
+/* ─── Toast ─── */
+#toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--bg4);border:0.5px solid var(--border2);border-radius:9px;padding:10px 16px;font-size:12.5px;color:var(--text);z-index:200;transform:translateY(20px);opacity:0;transition:all 0.2s;pointer-events:none;max-width:280px}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.success{border-color:rgba(29,158,117,0.3);background:var(--success-bg);color:#9FE1CB}
+#toast.error{border-color:rgba(226,75,74,0.3);background:var(--red-bg);color:#F09595}
+
+/* ─── Scrollbars ─── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ─── Responsive ─── */
+@media(max-width:768px){
+  .nar-left{width:100%;border-right:none;border-bottom:0.5px solid var(--border)}
+  #view-narrator{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="screen-loading">
+  <div class="load-logo">Narrate<span>BI</span></div>
+  <div class="load-bar"><div class="load-fill"></div></div>
+</div>
+
+<!-- Auth Screen -->
+<div id="screen-auth">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-mark"><svg viewBox="0 0 14 14"><path d="M7 1L13 4.5V10L7 13L1 10V4.5L7 1Z"/></svg></div>
+      <span class="auth-logo-text">Narrate<span>BI</span></span>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchAuthTab('signup')">Create Account</button>
+    </div>
+    <div id="auth-form">
+      <div id="signup-name-field" class="auth-field" style="display:none">
+        <label>Full Name</label>
+        <input type="text" id="auth-name" placeholder="Your name">
+      </div>
+      <div class="auth-field">
+        <label>Email</label>
+        <input type="email" id="auth-email" placeholder="you@company.com">
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <input type="password" id="auth-password" placeholder="••••••••">
+      </div>
+      <button class="auth-submit" id="auth-submit-btn" onclick="handleAuth()">Sign In</button>
+      <div class="auth-msg" id="auth-msg"></div>
+      <div class="auth-divider">or</div>
+      <button class="auth-demo" onclick="enterDemoMode()">Continue in Demo Mode</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="app">
+  <div class="app-layout">
+
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div class="sb-logo"><svg viewBox="0 0 14 14"><path d="M7 1L13 4.5V10L7 13L1 10V4.5L7 1Z"/></svg></div>
+      <button class="sb-item active" id="sb-narrator" onclick="showView('narrator')">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 3h12v2H2zm0 4h8v2H2zm0 4h6v2H2z"/></svg>
+        <span class="sb-tooltip">New Report</span>
+      </button>
+      <button class="sb-item" id="sb-history" onclick="showView('history')">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+        <span class="sb-tooltip">Report History</span>
+      </button>
+      <button class="sb-item" id="sb-team" onclick="showView('team')">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="5" r="2.5"/><path d="M1 13c0-3 2.2-5 5-5s5 2 5 5"/><circle cx="12" cy="6" r="2"/><path d="M12 10c2 0 3.5 1 3.5 3"/></svg>
+        <span class="sb-tooltip">Team Workspace</span>
+      </button>
+      <button class="sb-item" id="sb-connections" onclick="showView('connections')">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h12M10 5l3 3-3 3"/><circle cx="5" cy="8" r="1.5" fill="currentColor" stroke="none"/></svg>
+        <span class="sb-tooltip">Data Connections</span>
+      </button>
+      <div class="sb-spacer"></div>
+      <div class="sb-divider"></div>
+      <button class="sb-item" id="sb-settings" onclick="showView('settings')">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41"/></svg>
+        <span class="sb-tooltip">Settings</span>
+      </button>
+      <div id="sb-avatar" class="sb-avatar" onclick="showView('settings')">M</div>
+      <div id="sb-plan-label" class="sb-plan plan-free">FREE</div>
+    </div>
+
+    <!-- Content -->
+    <div id="content">
+
+      <!-- Top Bar -->
+      <div class="topbar">
+        <span class="topbar-title" id="topbar-title">New Report</span>
+        <div class="topbar-spacer"></div>
+        <div class="usage-pill">
+          <span id="usage-text">0/10 this month</span>
+          <div class="usage-bar-wrap"><div class="usage-bar-fill" id="usage-bar" style="width:0%"></div></div>
+        </div>
+        <button class="btn-upgrade" id="btn-upgrade-top" onclick="openUpgradeModal()">Upgrade ↗</button>
+      </div>
+
+      <!-- ── Narrator View ── -->
+      <div class="view active" id="view-narrator">
+        <div class="nar-left">
+          <div>
+            <label class="field-label">Report Type</label>
+            <select id="reportType">
+              <option value="sales">Sales Performance</option>
+              <option value="marketing">Marketing Analytics</option>
+              <option value="operations">Operations & Logistics</option>
+              <option value="finance">Finance & Revenue</option>
+              <option value="product">Product Metrics</option>
+              <option value="hr">HR & People Analytics</option>
+              <option value="custom">Custom / Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Paste Dashboard Metrics</label>
+            <textarea id="metricsInput" placeholder="e.g.
+Total Sales: ₦48.2M (+12% MoM)
+Leads Generated: 312
+Conversion Rate: 18.4%
+Top Product: Studio Apartments (44%)
+Pipeline Value: ₦192M"></textarea>
+          </div>
+          <div class="row2">
+            <div>
+              <label class="field-label">Period</label>
+              <input type="text" id="period" placeholder="Q2 2025 / April...">
+            </div>
+            <div>
+              <label class="field-label">Audience</label>
+              <select id="audience">
+                <option value="executive">Executive / C-Suite</option>
+                <option value="board">Board of Directors</option>
+                <option value="manager">Department Managers</option>
+                <option value="team">Team / Internal</option>
+                <option value="investor">Investors</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Narrative Tone</label>
+            <div class="tone-pills" id="toneGroup">
+              <button class="tone-pill active" data-tone="executive">Executive Summary</button>
+              <button class="tone-pill" data-tone="analytical">Deep Analysis</button>
+              <button class="tone-pill" data-tone="storytelling">Storytelling</button>
+              <button class="tone-pill" data-tone="action">Action-Oriented</button>
+              <button class="tone-pill" data-tone="cautious">Risk-Aware</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Additional Context <span style="font-size:9px;text-transform:none;letter-spacing:0;color:var(--text3)">(optional)</span></label>
+            <textarea id="contextInput" style="min-height:64px" placeholder="e.g. We launched a new pricing model in March..."></textarea>
+          </div>
+          <button class="btn-gen" id="generateBtn" onclick="generateNarrative()">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor"><path d="M7 1l1.5 4.5H13l-3.75 2.7 1.5 4.3L7 9.8 3.25 12.5l1.5-4.3L1 5.5h4.5L7 1z"/></svg>
+            Generate Narrative
+          </button>
+        </div>
+
+        <div class="nar-right">
+          <div class="out-header">
+            <span class="out-label">NARRATIVE OUTPUT</span>
+            <div style="display:flex;gap:6px" id="out-actions">
+              <button class="btn-sm" onclick="copyNarrative()">Copy</button>
+              <button class="btn-sm amber" onclick="exportPDF()">Export PDF</button>
+              <button class="btn-sm" onclick="openSaveModal()">Save</button>
+            </div>
+          </div>
+          <div id="out-meta" class="out-meta"></div>
+          <div id="out-body-wrap" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+            <div class="out-empty" id="out-empty">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M9 12h6M9 16h6M9 8h2M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <p>Paste your metrics and click Generate Narrative</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── History View ── -->
+      <div class="view" id="view-history">
+        <div class="hist-head">
+          <input type="text" class="hist-search" placeholder="Search reports..." oninput="filterHistory(this.value)">
+          <select class="hist-filter" onchange="filterByType(this.value)">
+            <option value="">All types</option>
+            <option value="sales">Sales</option>
+            <option value="marketing">Marketing</option>
+            <option value="operations">Operations</option>
+            <option value="finance">Finance</option>
+            <option value="product">Product</option>
+            <option value="hr">HR</option>
+          </select>
+          <div style="flex:1"></div>
+          <span style="font-size:11.5px;color:var(--text3)" id="hist-count">0 reports</span>
+        </div>
+        <div class="hist-grid" id="hist-grid"></div>
+      </div>
+
+      <!-- ── Team View ── -->
+      <div class="view" id="view-team">
+        <div id="team-content"></div>
+      </div>
+
+      <!-- ── Connections View ── -->
+      <div class="view" id="view-connections">
+        <p class="conn-intro">Connect NarrateBI to your BI tools to import metrics directly, without copy-pasting.</p>
+        <div class="conn-grid">
+
+          <!-- Power BI -->
+          <div class="conn-card" id="conn-pbi">
+            <div class="conn-card-head">
+              <div class="conn-icon pbi">
+                <svg viewBox="0 0 24 24" fill="#F4B400"><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="10" width="4" height="11" rx="1"/><rect x="17" y="6" width="4" height="15" rx="1"/></svg>
+              </div>
+              <div>
+                <div class="conn-name">Microsoft Power BI</div>
+                <div class="conn-status disconnected" id="pbi-status">Not connected</div>
+              </div>
+            </div>
+            <div class="conn-desc">Import report pages and dataset summaries directly from your Power BI workspace.</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-conn" onclick="toggleConn('pbi')">Connect</button>
+              <button class="btn-conn secondary" onclick="toggleConn('pbi-help')">How it works</button>
+            </div>
+            <div class="conn-expand" id="pbi-expand">
+              <div class="conn-instructions">
+                <strong style="font-size:11.5px;color:var(--text)">Get your Power BI access token:</strong>
+                <ol style="margin-top:6px">
+                  <li>Go to <code>app.powerbi.com</code> → press F12</li>
+                  <li>In Console, run: <code>powerBIAccessToken</code></li>
+                  <li>Copy the token and paste below</li>
+                </ol>
+                <div style="margin-top:6px;font-size:10.5px;color:var(--text3)">Token expires after 1 hour. For long-term use, register an Azure AD app for OAuth.</div>
+              </div>
+              <div class="conn-field">
+                <input type="text" id="pbi-token" placeholder="Paste your Power BI access token..." style="font-size:11.5px">
+                <button class="btn-conn" onclick="connectPowerBI()">Fetch Reports</button>
+              </div>
+              <div id="pbi-reports-list"></div>
+            </div>
+            <div class="conn-expand" id="pbi-help-expand">
+              <div class="conn-instructions">
+                <strong style="font-size:11.5px;color:var(--text)">How the integration works:</strong>
+                <ol style="margin-top:6px">
+                  <li>NarrateBI calls the <code>Power BI REST API</code> using your token</li>
+                  <li>Your report pages and their tile summaries are fetched</li>
+                  <li>You pick which report to import — metrics appear in the input field</li>
+                  <li>Claude generates the narrative from that live data</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          <!-- Google Looker -->
+          <div class="conn-card" id="conn-looker">
+            <div class="conn-card-head">
+              <div class="conn-icon looker">
+                <svg viewBox="0 0 24 24" fill="#4285F4"><circle cx="12" cy="12" r="4"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4" stroke="#4285F4" stroke-width="2"/></svg>
+              </div>
+              <div>
+                <div class="conn-name">Google Looker Studio</div>
+                <div class="conn-status disconnected" id="looker-status">Not connected</div>
+              </div>
+            </div>
+            <div class="conn-desc">Connect to Looker Studio to pull chart data and KPI values into your narratives.</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-conn" onclick="toggleConn('looker')">Connect</button>
+            </div>
+            <div class="conn-expand" id="looker-expand">
+              <div class="conn-instructions">
+                <strong style="font-size:11.5px;color:var(--text)">Connect via Looker API credentials:</strong>
+                <ol style="margin-top:6px">
+                  <li>Go to your Looker admin panel → <code>API Keys</code></li>
+                  <li>Create a new API key with <code>see_looks</code> permission</li>
+                  <li>Enter your Looker instance URL and API key below</li>
+                </ol>
+              </div>
+              <div class="settings-field">
+                <label>Looker Instance URL</label>
+                <input type="text" id="looker-url" placeholder="https://yourcompany.looker.com" style="font-size:12px;margin-bottom:8px">
+                <label>API Key</label>
+              </div>
+              <div class="conn-field">
+                <input type="text" id="looker-key" placeholder="Paste your Looker API key..." style="font-size:11.5px">
+                <button class="btn-conn" onclick="connectLooker()">Connect</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- CSV / Manual -->
+          <div class="conn-card">
+            <div class="conn-card-head">
+              <div class="conn-icon csv">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#1D9E75" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+              </div>
+              <div>
+                <div class="conn-name">CSV / Excel Upload</div>
+                <div class="conn-status connected">Always available</div>
+              </div>
+            </div>
+            <div class="conn-desc">Upload a CSV or Excel file — NarrateBI extracts the key metrics automatically.</div>
+            <input type="file" id="csv-upload" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleCSVUpload(event)">
+            <button class="btn-conn" onclick="document.getElementById('csv-upload').click()">Upload File</button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ── Settings View ── -->
+      <div class="view" id="view-settings">
+        <div class="settings-section">
+          <div class="settings-head">
+            <h3>Supabase Configuration</h3>
+            <p>Connect your Supabase project to enable cloud storage, team features, and cross-device sync.</p>
+          </div>
+          <div class="settings-body">
+            <div class="settings-field">
+              <label>Supabase Project URL</label>
+              <input type="text" id="sb-url-input" placeholder="https://xxxx.supabase.co">
+            </div>
+            <div class="settings-field">
+              <label>Supabase Anon Key</label>
+              <input type="text" id="sb-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+            </div>
+            <button class="btn-sm" onclick="saveSupabaseConfig()">Save & Connect</button>
+            <div>
+              <div style="font-size:10.5px;color:var(--text3);margin-bottom:8px;letter-spacing:0.06em;text-transform:uppercase">Run this SQL in your Supabase SQL Editor</div>
+              <div class="sql-block">create table reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users,
+  workspace_id uuid,
+  title text, content text,
+  report_type text, period text,
+  audience text, tone text,
+  metrics_input text,
+  is_shared boolean default false,
+  created_at timestamptz default now()
+);
+create table workspaces (
+  id uuid primary key default gen_random_uuid(),
+  name text, owner_id uuid references auth.users,
+  plan text default 'team',
+  created_at timestamptz default now()
+);
+create table workspace_members (
+  workspace_id uuid references workspaces,
+  user_id uuid references auth.users,
+  role text default 'member',
+  primary key (workspace_id, user_id)
+);
+alter table reports enable row level security;
+create policy "users own reports"
+  on reports for all using (auth.uid() = user_id);</div>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-head">
+            <h3>Claude AI Configuration</h3>
+            <p>Your app is deployed on Vercel and uses Claude securely. The API key is stored as an environment variable on the server.</p>
+          </div>
+          <div class="settings-body">
+            <div style="font-size:11px;color:var(--text3);line-height:1.8">
+              <p><strong>Setup Instructions:</strong></p>
+              <ol style="margin-left:18px;margin-top:6px">
+                <li>Push this project to GitHub</li>
+                <li>Import to <a href="https://vercel.com" target="_blank" style="color:var(--amber)">Vercel</a></li>
+                <li>Add environment variable <code style="color:var(--text2)">ANTHROPIC_API_KEY</code></li>
+                <li>Set value to your API key from <a href="https://console.anthropic.com" target="_blank" style="color:var(--amber)">console.anthropic.com</a></li>
+                <li>Deploy</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-head">
+            <h3>Plan &amp; Billing</h3>
+            <p>Upgrade to unlock unlimited reports, PDF export, and team features.</p>
+          </div>
+          <div class="settings-body">
+            <div class="plan-cards">
+              <div class="plan-card" id="plan-free-card">
+                <div class="plan-name">Free</div>
+                <div class="plan-price">$0</div>
+                <div class="plan-features">10 reports/mo<br>Basic narrator<br>Copy export</div>
+              </div>
+              <div class="plan-card" id="plan-pro-card">
+                <div class="plan-name">Pro</div>
+                <div class="plan-price">$19<span style="font-size:11px;color:var(--text2)">/mo</span></div>
+                <div class="plan-features">Unlimited reports<br>PDF export<br>BI connections</div>
+              </div>
+              <div class="plan-card" id="plan-team-card">
+                <div class="plan-name">Team</div>
+                <div class="plan-price">$49<span style="font-size:11px;color:var(--text2)">/mo</span></div>
+                <div class="plan-features">Everything in Pro<br>Team workspace<br>Shared library</div>
+              </div>
+            </div>
+            <button class="btn-sm amber" onclick="openUpgradeModal()">Upgrade Plan</button>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-head"><h3>Account</h3></div>
+          <div class="settings-body">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div id="settings-avatar" class="sb-avatar" style="width:40px;height:40px;font-size:14px">M</div>
+              <div>
+                <div id="settings-name" style="font-size:14px;font-weight:500">Demo User</div>
+                <div id="settings-email" style="font-size:12px;color:var(--text3)">demo@narratebi.app</div>
+              </div>
+              <div style="flex:1"></div>
+              <button class="btn-sm" onclick="handleLogout()">Sign Out</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /app-layout -->
+</div><!-- /app -->
+
+<!-- Save Modal -->
+<div class="modal-overlay" id="modal-save">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('save')">×</button>
+    <div class="modal-title">Save Report</div>
+    <div class="settings-field" style="margin-bottom:12px">
+      <label>Report Title</label>
+      <input type="text" id="save-title" placeholder="e.g. Q2 Sales Performance Summary">
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <input type="checkbox" id="save-share" style="width:auto;padding:0;background:none;border:none">
+      <label for="save-share" style="font-size:13px;color:var(--text2);letter-spacing:0;text-transform:none;font-size:13px">Share with team workspace</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeModal('save')">Cancel</button>
+      <button class="btn-sm amber" onclick="saveReport()">Save Report</button>
+    </div>
+  </div>
+</div>
+
+<!-- Invite Modal -->
+<div class="modal-overlay" id="modal-invite">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('invite')">×</button>
+    <div class="modal-title">Invite Team Member</div>
+    <div class="settings-field" style="margin-bottom:12px">
+      <label>Email Address</label>
+      <input type="email" id="invite-email" placeholder="colleague@company.com">
+    </div>
+    <div class="settings-field">
+      <label>Role</label>
+      <select id="invite-role">
+        <option value="member">Member (can view & create)</option>
+        <option value="admin">Admin (can manage team)</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeModal('invite')">Cancel</button>
+      <button class="btn-sm amber" onclick="sendInvite()">Send Invite</button>
+    </div>
+  </div>
+</div>
+
+<!-- Upgrade Modal -->
+<div class="modal-overlay" id="modal-upgrade">
+  <div class="modal" style="text-align:center">
+    <button class="modal-close" onclick="closeModal('upgrade')">×</button>
+    <div class="upgrade-icon"><svg viewBox="0 0 14 14"><path d="M7 1l1.5 4.5H13l-3.75 2.7 1.5 4.3L7 9.8 3.25 12.5l1.5-4.3L1 5.5h4.5L7 1z"/></svg></div>
+    <div class="upgrade-title">Upgrade to Pro</div>
+    <div class="upgrade-sub">You've reached the limit on the Free plan. Upgrade to unlock the full NarrateBI experience.</div>
+    <div class="upgrade-features">
+      <div class="upgrade-feature"><div class="upgrade-feature-dot"></div>Unlimited report generation</div>
+      <div class="upgrade-feature"><div class="upgrade-feature-dot"></div>Professional PDF export</div>
+      <div class="upgrade-feature"><div class="upgrade-feature-dot"></div>Power BI & Looker connections</div>
+      <div class="upgrade-feature"><div class="upgrade-feature-dot"></div>Team workspace & shared library</div>
+      <div class="upgrade-feature"><div class="upgrade-feature-dot"></div>Priority Claude processing</div>
+    </div>
+    <button class="btn-full" onclick="closeModal('upgrade');toast('Billing coming soon — you have unlimited access for now!','ok')">Upgrade to Pro — $19/mo</button>
+    <button class="btn-full secondary" onclick="closeModal('upgrade')">Maybe later</button>
+  </div>
+</div>
+
+<!-- Report Preview Modal -->
+<div class="modal-overlay" id="modal-preview">
+  <div class="modal" style="width:640px">
+    <button class="modal-close" onclick="closeModal('preview')">×</button>
+    <div class="modal-title" id="preview-title">Report Preview</div>
+    <div class="preview-report" id="preview-body"></div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeModal('preview')">Close</button>
+      <button class="btn-sm" onclick="copyPreviewText()">Copy Text</button>
+      <button class="btn-sm amber" onclick="exportPreviewPDF()">Export PDF</button>
+      <button class="btn-sm" id="preview-delete-btn" onclick="deleteCurrentPreview()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/xlsx@latest/dist/xlsx.full.min.js"></script>
+
+<script>
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const S = {
+  supabase: null,
+  user: null,
+  demo: false,
+  plan: 'free',
+  usage: 0,
+  usageLimit: 10,
+  reports: [],
+  teamMembers: [],
+  sharedReports: [],
+  activeView: 'narrator',
+  currentNarrative: '',
+  currentMeta: {},
+  previewReport: null,
+  tone: 'executive',
+  pbiConnected: false,
+  lookerConnected: false,
+};
+
+const PLAN_LIMITS = { free: 10, pro: Infinity, team: Infinity };
+const TYPE_LABELS = {
+  sales:'Sales Performance', marketing:'Marketing Analytics',
+  operations:'Operations & Logistics', finance:'Finance & Revenue',
+  product:'Product Metrics', hr:'HR & People Analytics', custom:'Custom Report'
+};
+const TONE_DESC = {
+  executive:'concise and authoritative, written for senior leadership who need clarity fast. Lead with headline numbers and key takeaways.',
+  analytical:'data-driven and thorough, with detailed breakdowns, comparisons, and trend analysis.',
+  storytelling:'narrative-driven and engaging, weaving the numbers into a coherent story with context, cause, and effect.',
+  action:'forward-looking and prescriptive, always connecting insights to recommended next steps and decisions.',
+  cautious:'balanced and risk-aware, highlighting both wins and concerns, flagging anomalies and areas needing attention.'
+};
+const AUD_LABELS = {
+  executive:'C-Suite executives', board:'Board of Directors',
+  manager:'Department Managers', team:'the internal team', investor:'Investors'
+};
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+window.addEventListener('load', async () => {
+  await new Promise(r => setTimeout(r, 1200));
+  const sbUrl = localStorage.getItem('sb_url');
+  const sbKey = localStorage.getItem('sb_key');
+  if (sbUrl && sbKey) {
+    try {
+      S.supabase = supabase.createClient(sbUrl, sbKey);
+      const { data: { user } } = await S.supabase.auth.getUser();
+      if (user) { S.user = user; await initApp(); return; }
+    } catch(e) {}
+  }
+  hide('screen-loading');
+  show('screen-auth', 'flex');
+});
+
+async function initApp() {
+  hide('screen-loading');
+  hide('screen-auth');
+  S.plan = S.user?.user_metadata?.plan || localStorage.getItem('plan') || 'free';
+  S.usageLimit = PLAN_LIMITS[S.plan];
+  await loadUsage();
+  updateUsageUI();
+  updatePlanUI();
+  if (S.user) {
+    const initials = (S.user.user_metadata?.full_name || S.user.email || 'U').charAt(0).toUpperCase();
+    document.getElementById('sb-avatar').textContent = initials;
+    document.getElementById('settings-avatar').textContent = initials;
+    document.getElementById('settings-name').textContent = S.user.user_metadata?.full_name || 'User';
+    document.getElementById('settings-email').textContent = S.user.email;
+    if (S.supabase) document.getElementById('sb-url-input').value = localStorage.getItem('sb_url') || '';
+  }
+  loadReports();
+  renderTeam();
+  show('app', 'flex');
+  showView('narrator');
+}
+
+/* ═══════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════ */
+let authMode = 'login';
+function switchAuthTab(mode) {
+  authMode = mode;
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&mode==='login')||(i===1&&mode==='signup')));
+  document.getElementById('signup-name-field').style.display = mode === 'signup' ? 'block' : 'none';
+  document.getElementById('auth-submit-btn').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+  document.getElementById('auth-msg').textContent = '';
+}
+
+async function handleAuth() {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const name = document.getElementById('auth-name').value.trim();
+  const msg = document.getElementById('auth-msg');
+  if (!email || !password) { msg.textContent = 'Please fill in all fields.'; msg.className = 'auth-msg err'; return; }
+  if (!S.supabase) {
+    const sbUrl = localStorage.getItem('sb_url');
+    const sbKey = localStorage.getItem('sb_key');
+    if (!sbUrl || !sbKey) {
+      msg.innerHTML = 'No Supabase project configured. <a href="#" onclick="enterDemoMode()" style="color:var(--amber)">Use Demo Mode</a> or configure Supabase in Settings after entering the app.';
+      msg.className = 'auth-msg err'; return;
+    }
+    S.supabase = supabase.createClient(sbUrl, sbKey);
+  }
+  const btn = document.getElementById('auth-submit-btn');
+  btn.textContent = '...'; btn.disabled = true;
+  try {
+    let result;
+    if (authMode === 'signup') {
+      result = await S.supabase.auth.signUp({ email, password, options: { data: { full_name: name } } });
+    } else {
+      result = await S.supabase.auth.signInWithPassword({ email, password });
+    }
+    if (result.error) throw result.error;
+    S.user = result.data.user;
+    if (authMode === 'signup') {
+      msg.textContent = 'Account created! Check your email to confirm.';
+      msg.className = 'auth-msg ok';
+    } else {
+      await initApp();
+    }
+  } catch(e) {
+    msg.textContent = e.message; msg.className = 'auth-msg err';
+  }
+  btn.disabled = false; btn.textContent = authMode === 'login' ? 'Sign In' : 'Create Account';
+}
+
+function enterDemoMode() {
+  S.demo = true;
+  S.user = { email: 'demo@narratebi.app', user_metadata: { full_name: 'Demo User' } };
+  initApp();
+}
+
+async function handleLogout() {
+  if (S.supabase && !S.demo) await S.supabase.auth.signOut();
+  S.user = null; S.demo = false; S.supabase = null;
+  hide('app'); show('screen-auth', 'flex');
+}
+
+/* ═══════════════════════════════════════════
+   ROUTER
+═══════════════════════════════════════════ */
+const VIEW_TITLES = { narrator:'New Report', history:'Report History', team:'Team Workspace', connections:'Data Connections', settings:'Settings' };
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById('view-' + v);
+  if (el) el.classList.add('active');
+  const sb = document.getElementById('sb-' + v);
+  if (sb) sb.classList.add('active');
+  document.getElementById('topbar-title').textContent = VIEW_TITLES[v] || v;
+  S.activeView = v;
+  if (v === 'history') renderHistory();
+  if (v === 'team') renderTeam();
+}
+
+/* ═══════════════════════════════════════════
+   USAGE
+═══════════════════════════════════════════ */
+async function loadUsage() {
+  const month = new Date().toISOString().slice(0,7);
+  if (S.supabase && S.user && !S.demo) {
+    const { data } = await S.supabase.from('usage').select('count').eq('user_id', S.user.id).eq('month', month).single();
+    S.usage = data?.count || 0;
+  } else {
+    S.usage = parseInt(localStorage.getItem('usage_' + month) || '0');
+  }
+}
+
+async function incrementUsage() {
+  const month = new Date().toISOString().slice(0,7);
+  S.usage++;
+  if (S.supabase && S.user && !S.demo) {
+    await S.supabase.from('usage').upsert({ user_id: S.user.id, month, count: S.usage });
+  } else {
+    localStorage.setItem('usage_' + month, S.usage);
+  }
+  updateUsageUI();
+}
+
+function updateUsageUI() {
+  const pct = S.usageLimit === Infinity ? 0 : Math.min(100, (S.usage / S.usageLimit) * 100);
+  const fill = document.getElementById('usage-bar');
+  fill.style.width = pct + '%';
+  fill.classList.toggle('warn', pct >= 80);
+  document.getElementById('usage-text').textContent = S.usageLimit === Infinity
+    ? S.usage + ' this month'
+    : S.usage + '/' + S.usageLimit + ' this month';
+  document.getElementById('btn-upgrade-top').style.display = S.plan === 'free' ? '' : 'none';
+}
+
+function updatePlanUI() {
+  document.getElementById('sb-plan-label').textContent = S.plan.toUpperCase();
+  document.getElementById('sb-plan-label').className = 'sb-plan plan-' + S.plan;
+  ['free','pro','team'].forEach(p => {
+    const card = document.getElementById('plan-' + p + '-card');
+    if (card) card.classList.toggle('current', S.plan === p);
+  });
+}
+
+/* ═══════════════════════════════════════════
+   NARRATOR
+═══════════════════════════════════════════ */
+document.querySelectorAll('.tone-pill').forEach(p => p.addEventListener('click', () => {
+  document.querySelectorAll('.tone-pill').forEach(x => x.classList.remove('active'));
+  p.classList.add('active'); S.tone = p.dataset.tone;
+}));
+
+async function generateNarrative() {
+  const metrics = document.getElementById('metricsInput').value.trim();
+  if (!metrics) { toast('Please paste your dashboard metrics first.', 'error'); return; }
+  if (S.usage >= S.usageLimit) { openUpgradeModal(); return; }
+
+  const reportType = document.getElementById('reportType').value;
+  const period = document.getElementById('period').value.trim();
+  const audience = document.getElementById('audience').value;
+  const context = document.getElementById('contextInput').value.trim();
+  const btn = document.getElementById('generateBtn');
+
+  S.currentMeta = { reportType, period, audience, tone: S.tone, metrics };
+
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Generating...';
+
+  document.getElementById('out-empty')?.remove();
+  const metaEl = document.getElementById('out-meta');
+  metaEl.innerHTML = `
+    <span class="meta-chip type">${(TYPE_LABELS[reportType]||'Report').toUpperCase()}</span>
+    ${period ? `<span class="meta-chip info">${period.toUpperCase()}</span>` : ''}
+    <span class="meta-chip info">${S.tone.toUpperCase()}</span>
+    <span class="meta-chip info">${AUD_LABELS[audience]||audience}</span>`;
+
+  const wrap = document.getElementById('out-body-wrap');
+  wrap.innerHTML = '<div class="out-body" id="out-body"><span class="cursor"></span></div>';
+
+  const body = document.getElementById('out-body');
+  let raw = '';
+  S.currentNarrative = '';
+
+  const sys = `You are a senior business intelligence analyst. Transform raw dashboard metrics into polished, insightful written reports. Format using these exact markers:
+## [COMPELLING HEADLINE]
+### Executive Summary
+### Key Performance Highlights
+### Analysis
+### Outlook & Recommendations
+Use **bold** for critical numbers. Never invent data not in the input.`;
+
+  const usr = `Write a ${TONE_DESC[S.tone]}
+Report Type: ${TYPE_LABELS[reportType]}
+Period: ${period || 'Current Period'}
+Audience: ${AUD_LABELS[audience]}
+RAW METRICS:
+${metrics}
+${context ? '\nCONTEXT:\n' + context : ''}`;
+
+  try {
+    body.innerHTML = '<p style="color:var(--text2)">Generating narrative...</p><span class="cursor"></span>';
+    
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system: sys, messages: [{role:'user',content:usr}], max_tokens: 1000 }),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+    
+    if (!res.ok) {
+      let errMsg = `Server Error (${res.status})`;
+      try {
+        const e = await res.json();
+        errMsg = e.error?.message || e.message || errMsg;
+      } catch {}
+      throw new Error(errMsg);
+    }
+    
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    body.innerHTML = '<span class="cursor"></span>';
+    
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const line of dec.decode(value).split('\n').filter(l => l.trim())) {
+        if (!line.startsWith('data: ')) continue;
+        const d = line.slice(6);
+        if (d === '[DONE]') continue;
+        try {
+          const p = JSON.parse(d);
+          if (p.type === 'content_block_delta' && p.delta?.text) {
+            raw += p.delta.text;
+            body.innerHTML = renderMD(raw) + '<span class="cursor"></span>';
+          } else if (p.error) {
+            throw new Error(p.error.message || 'Stream error');
+          }
+        } catch(e) {
+          if (e instanceof SyntaxError) continue;
+          throw e;
+        }
+      }
+    }
+    S.currentNarrative = raw;
+    body.innerHTML = renderMD(raw);
+    await incrementUsage();
+  } catch(e) {
+    console.error('Generation error:', e);
+    let errMsg = e.message;
+    if (e.name === 'AbortError') errMsg = 'Request timeout - API took too long to respond';
+    if (errMsg.includes('Failed to fetch')) errMsg = 'Network error - check your API key or try again';
+    body.innerHTML = `<div class="err-box"><strong>Error:</strong> ${errMsg}</div>`;
+    toast(errMsg, 'error');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor"><path d="M7 1l1.5 4.5H13l-3.75 2.7 1.5 4.3L7 9.8 3.25 12.5l1.5-4.3L1 5.5h4.5L7 1z"/></svg> Regenerate`;
+}
+
+function renderMD(t) {
+  return t
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`([^`]+)`/g,'<span class="hl">$1</span>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>[\s\S]*?<\/li>)/g, m => `<ul>${m}</ul>`)
+    .replace(/<\/ul>\s*<ul>/g,'')
+    .split('\n').map(l => {
+      if (!l.trim()) return '';
+      if (/^<(h[23]|ul)/.test(l)) return l;
+      return `<p>${l}</p>`;
+    }).join('\n');
+}
+
+function copyNarrative() {
+  if (!S.currentNarrative) return;
+  navigator.clipboard.writeText(S.currentNarrative).then(() => toast('Copied to clipboard', 'success'));
+}
+
+/* ═══════════════════════════════════════════
+   PDF EXPORT
+═══════════════════════════════════════════ */
+function exportPDF(content, meta, title) {
+  const txt = content || S.currentNarrative;
+  const m = meta || S.currentMeta;
+  const t = title || extractTitle(txt) || 'NarrateBI Report';
+  if (!txt) { toast('Nothing to export yet.', 'error'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const W = 210, PAD = 20, CW = W - PAD * 2;
+  let y = 0;
+
+  function addPage() {
+    doc.addPage();
+    y = 20;
+    doc.setFontSize(8); doc.setTextColor(150);
+    doc.text('NarrateBI — Confidential', PAD, 290);
+    doc.text(`Page ${doc.getNumberOfPages()}`, W - PAD, 290, { align:'right' });
+    doc.setTextColor(30);
+  }
+
+  function checkY(need) { if (y + need > 275) addPage(); }
+
+  // Cover
+  doc.setFillColor(13, 13, 15);
+  doc.rect(0, 0, W, 297, 'F');
+  doc.setFontSize(9); doc.setTextColor(239, 159, 39);
+  doc.text('NARRATEBI', PAD, 30);
+  doc.setFontSize(22); doc.setTextColor(240, 237, 232);
+  const titleLines = doc.splitTextToSize(t, CW);
+  doc.text(titleLines, PAD, 50);
+  const titleH = titleLines.length * 9;
+  doc.setFontSize(9); doc.setTextColor(154, 152, 148);
+  const chips = [TYPE_LABELS[m.reportType] || 'Report', m.period, (m.tone||'').toUpperCase(), new Date().toLocaleDateString()].filter(Boolean);
+  doc.text(chips.join('  ·  '), PAD, 50 + titleH + 10);
+  doc.setDrawColor(239, 159, 39); doc.setLineWidth(0.4);
+  doc.line(PAD, 50 + titleH + 16, PAD + 60, 50 + titleH + 16);
+
+  // Content pages
+  doc.addPage(); y = 20;
+  doc.setFontSize(8); doc.setTextColor(150);
+  doc.text('NarrateBI — Confidential', PAD, 290);
+  doc.text('Page 2', W - PAD, 290, { align:'right' });
+
+  const lines = txt.split('\n');
+  for (const line of lines) {
+    const stripped = line.replace(/^#+\s*/, '').replace(/\*\*/g,'').replace(/`/g,'').trim();
+    if (!stripped) { y += 3; continue; }
+    if (line.startsWith('## ')) {
+      checkY(14);
+      doc.setFontSize(15); doc.setTextColor(239, 159, 39);
+      const ls = doc.splitTextToSize(stripped, CW);
+      doc.text(ls, PAD, y); y += ls.length * 7 + 4;
+      doc.setDrawColor(239, 159, 39); doc.setLineWidth(0.3);
+      doc.line(PAD, y, PAD + CW, y); y += 5;
+    } else if (line.startsWith('### ')) {
+      checkY(10);
+      doc.setFontSize(11); doc.setTextColor(186, 117, 23);
+      doc.text(stripped, PAD, y); y += 7;
+    } else if (line.startsWith('- ')) {
+      checkY(7);
+      doc.setFontSize(9); doc.setTextColor(80, 80, 80);
+      doc.setFillColor(239, 159, 39);
+      doc.circle(PAD + 1.5, y - 1.5, 0.8, 'F');
+      const ls = doc.splitTextToSize(stripped.slice(2), CW - 8);
+      doc.text(ls, PAD + 6, y); y += ls.length * 5 + 2;
+    } else {
+      checkY(8);
+      doc.setFontSize(9.5); doc.setTextColor(60, 60, 60);
+      const ls = doc.splitTextToSize(stripped, CW);
+      doc.text(ls, PAD, y); y += ls.length * 5 + 2;
+    }
+  }
+
+  const fname = t.replace(/[^a-z0-9]/gi,'_').slice(0,40) + '.pdf';
+  doc.save(fname);
+  toast('PDF exported!', 'success');
+}
+
+function extractTitle(text) {
+  const m = text.match(/^## (.+)$/m);
+  return m ? m[1] : null;
+}
+
+/* ═══════════════════════════════════════════
+   SAVE / HISTORY
+═══════════════════════════════════════════ */
+function openSaveModal() {
+  if (!S.currentNarrative) { toast('Generate a report first.', 'error'); return; }
+  const title = extractTitle(S.currentNarrative) || 'Untitled Report';
+  document.getElementById('save-title').value = title;
+  openModal('save');
+}
+
+async function saveReport() {
+  const title = document.getElementById('save-title').value.trim() || 'Untitled Report';
+  const isShared = document.getElementById('save-share').checked;
+  const r = {
+    id: Date.now().toString(),
+    title,
+    content: S.currentNarrative,
+    report_type: S.currentMeta.reportType || 'custom',
+    period: S.currentMeta.period || '',
+    audience: S.currentMeta.audience || '',
+    tone: S.tone,
+    metrics_input: S.currentMeta.metrics || '',
+    is_shared: isShared,
+    created_at: new Date().toISOString(),
+  };
+
+  if (S.supabase && S.user && !S.demo) {
+    const { data, error } = await S.supabase.from('reports').insert({ ...r, user_id: S.user.id }).select().single();
+    if (error) { toast('Save failed: ' + error.message, 'error'); return; }
+    S.reports.unshift(data);
+  } else {
+    const saved = JSON.parse(localStorage.getItem('reports') || '[]');
+    saved.unshift(r);
+    localStorage.setItem('reports', JSON.stringify(saved.slice(0,100)));
+    S.reports.unshift(r);
+  }
+  closeModal('save');
+  toast('Report saved!', 'success');
+}
+
+async function loadReports() {
+  if (S.supabase && S.user && !S.demo) {
+    const { data } = await S.supabase.from('reports').select('*').eq('user_id', S.user.id).order('created_at', { ascending:false }).limit(100);
+    S.reports = data || [];
+  } else {
+    S.reports = JSON.parse(localStorage.getItem('reports') || '[]');
+  }
+}
+
+let histFilter = '';
+let histTypeFilter = '';
+function filterHistory(v) { histFilter = v.toLowerCase(); renderHistory(); }
+function filterByType(v) { histTypeFilter = v; renderHistory(); }
+
+function renderHistory() {
+  const grid = document.getElementById('hist-grid');
+  let items = S.reports.filter(r => {
+    const matchText = !histFilter || r.title.toLowerCase().includes(histFilter) || (r.content||'').toLowerCase().includes(histFilter);
+    const matchType = !histTypeFilter || r.report_type === histTypeFilter;
+    return matchText && matchType;
+  });
+  document.getElementById('hist-count').textContent = items.length + ' report' + (items.length !== 1 ? 's' : '');
+  if (!items.length) {
+    grid.innerHTML = `<div class="hist-empty">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M9 12h6M9 16h6M9 8h2M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <p style="font-size:12px;color:var(--text2);text-align:center">${histFilter || histTypeFilter ? 'No reports match your filter.' : 'No saved reports yet. Generate and save a report.'}</p>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = items.map(r => `
+    <div class="hist-card" onclick="openReport('${r.id}')">
+      ${r.is_shared ? '<div class="hist-shared-badge">SHARED</div>' : ''}
+      <div class="hist-card-type">${(TYPE_LABELS[r.report_type]||'Report').toUpperCase()}</div>
+      <div class="hist-card-title">${esc(r.title)}</div>
+      <div class="hist-card-preview">${esc(stripMD(r.content).slice(0,160))}</div>
+      <div class="hist-card-meta">
+        <span class="hist-card-date">${fmtDate(r.created_at)}</span>
+        <div class="hist-card-actions">
+          <button class="btn-icon" title="Export PDF" onclick="event.stopPropagation();exportPDF(null,null,'${esc(r.title)}')">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 1h6l2 2v8H2V1z"/><path d="M6 1v3h4"/><path d="M4 7h4M4 9h2"/></svg>
+          </button>
+          <button class="btn-icon" title="Delete" onclick="event.stopPropagation();deleteReport('${r.id}')">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 3h8M5 3V2h2v1M4.5 3l.5 7M7.5 3l-.5 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function openReport(id) {
+  const r = S.reports.find(x => x.id == id);
+  if (!r) return;
+  S.previewReport = r;
+  document.getElementById('preview-title').textContent = r.title;
+  document.getElementById('preview-body').innerHTML = renderMD(r.content || '');
+  document.getElementById('preview-delete-btn').onclick = () => deleteCurrentPreview();
+  openModal('preview');
+}
+
+async function deleteReport(id) {
+  if (!confirm('Delete this report?')) return;
+  if (S.supabase && S.user && !S.demo) {
+    await S.supabase.from('reports').delete().eq('id', id).eq('user_id', S.user.id);
+  } else {
+    const saved = JSON.parse(localStorage.getItem('reports') || '[]').filter(r => r.id != id);
+    localStorage.setItem('reports', JSON.stringify(saved));
+  }
+  S.reports = S.reports.filter(r => r.id != id);
+  renderHistory();
+  toast('Report deleted.', 'success');
+}
+
+async function deleteCurrentPreview() {
+  if (S.previewReport) {
+    closeModal('preview');
+    await deleteReport(S.previewReport.id);
+  }
+}
+
+function copyPreviewText() {
+  if (S.previewReport) navigator.clipboard.writeText(S.previewReport.content).then(() => toast('Copied!','success'));
+}
+
+function exportPreviewPDF() {
+  if (S.previewReport) exportPDF(S.previewReport.content, S.previewReport, S.previewReport.title);
+}
+
+/* ═══════════════════════════════════════════
+   TEAM
+═══════════════════════════════════════════ */
+async function renderTeam() {
+  const el = document.getElementById('team-content');
+  if (!S.supabase || S.demo) {
+    el.innerHTML = `<div class="team-section" style="margin:1rem">
+      <div class="team-needs-supabase">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="6" cy="6" r="3" stroke-width="1.5"/><circle cx="18" cy="6" r="3" stroke-width="1.5"/><circle cx="12" cy="18" r="3" stroke-width="1.5"/><path d="M9 6h6M15 6l-3 12M9 6l-3 12" stroke-width="1.5"/></svg>
+        <p>Team workspace requires Supabase. Configure your project in <strong style="color:var(--amber);cursor:pointer" onclick="showView('settings')">Settings</strong> to invite teammates and share reports.</p>
+        <button class="btn-sm amber" onclick="showView('settings')">Configure Supabase →</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  try {
+    // Load shared reports
+    const { data: shared } = await S.supabase.from('reports').select('*').eq('is_shared', true).order('created_at', { ascending:false }).limit(20);
+    S.sharedReports = shared || [];
+  } catch(e) { S.sharedReports = []; }
+
+  const userInitials = (S.user?.user_metadata?.full_name || S.user?.email || 'U').slice(0,2).toUpperCase();
+  el.innerHTML = `
+    <div class="team-header">
+      <div class="team-workspace-name">Team Workspace</div>
+      <button class="btn-sm amber" onclick="openModal('invite')">+ Invite Member</button>
+    </div>
+    <div class="team-section">
+      <div class="team-section-head">
+        <span class="team-section-title">Members</span>
+        <span style="font-size:11px;color:var(--text3)">${1 + S.teamMembers.length} member${S.teamMembers.length > 0 ? 's' : ''}</span>
+      </div>
+      <div class="member-row">
+        <div class="member-avatar">${userInitials}</div>
+        <div class="member-info">
+          <div class="member-name">${S.user?.user_metadata?.full_name || 'You'}</div>
+          <div class="member-email">${S.user?.email || ''}</div>
+        </div>
+        <span class="member-role role-owner">OWNER</span>
+      </div>
+      ${S.teamMembers.map(m => `
+      <div class="member-row">
+        <div class="member-avatar">${(m.name||m.email).charAt(0).toUpperCase()}</div>
+        <div class="member-info">
+          <div class="member-name">${m.name || m.email}</div>
+          <div class="member-email">${m.email}</div>
+        </div>
+        <span class="member-role role-member">MEMBER</span>
+      </div>`).join('')}
+    </div>
+    <div class="team-section">
+      <div class="team-section-head">
+        <span class="team-section-title">Shared Reports</span>
+        <span style="font-size:11px;color:var(--text3)">${S.sharedReports.length} report${S.sharedReports.length !== 1 ? 's' : ''}</span>
+      </div>
+      ${S.sharedReports.length === 0
+        ? `<div style="padding:1.5rem;text-align:center;font-size:12px;color:var(--text3)">No shared reports yet. Save a report with "Share with team" checked.</div>`
+        : S.sharedReports.map(r => `
+      <div class="shared-report-row" onclick="openReport('${r.id}')">
+        <div class="shared-report-icon"><svg viewBox="0 0 14 14" fill="#EF9F27"><path d="M2 2h8l2 2v8H2V2z"/></svg></div>
+        <div class="shared-report-info">
+          <div class="shared-report-title">${esc(r.title)}</div>
+          <div class="shared-report-meta">${TYPE_LABELS[r.report_type]||''} · ${fmtDate(r.created_at)}</div>
+        </div>
+      </div>`).join('')}
+    </div>`;
+}
+
+async function sendInvite() {
+  const email = document.getElementById('invite-email').value.trim();
+  const role = document.getElementById('invite-role').value;
+  if (!email) { toast('Enter an email address.', 'error'); return; }
+  S.teamMembers.push({ email, role, name: email.split('@')[0] });
+  closeModal('invite');
+  toast(`Invite sent to ${email}`, 'success');
+  renderTeam();
+}
+
+/* ═══════════════════════════════════════════
+   POWER BI CONNECTION
+═══════════════════════════════════════════ */
+function toggleConn(id) {
+  const el = document.getElementById(id + '-expand');
+  if (!el) return;
+  el.classList.toggle('open');
+}
+
+async function connectPowerBI() {
+  const token = document.getElementById('pbi-token').value.trim();
+  if (!token) { toast('Paste your Power BI access token.', 'error'); return; }
+  const listEl = document.getElementById('pbi-reports-list');
+  listEl.innerHTML = '<div style="font-size:12px;color:var(--text2);padding:8px 0">Fetching your reports...</div>';
+  try {
+    const res = await fetch('https://api.powerbi.com/v1.0/myorg/reports', {
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }
+    });
+    if (!res.ok) throw new Error('Invalid token or permission denied (HTTP ' + res.status + ')');
+    const { value: reports } = await res.json();
+    if (!reports?.length) { listEl.innerHTML = '<div style="font-size:12px;color:var(--text3);padding:8px 0">No reports found in your workspace.</div>'; return; }
+    S.pbiConnected = true;
+    document.getElementById('pbi-status').textContent = 'Connected';
+    document.getElementById('pbi-status').className = 'conn-status connected';
+    localStorage.setItem('pbi_token', token);
+    listEl.innerHTML = `<div style="font-size:10px;color:var(--text3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:6px">Select a report to import</div>
+    <div class="pbi-reports-list">
+      ${reports.slice(0,10).map(r => `
+      <div class="pbi-report-item" onclick="importPBIReport('${r.id}','${esc(r.name)}','${token}')">
+        <div class="pbi-report-name">${esc(r.name)}</div>
+        <div class="pbi-report-ws">${esc(r.datasetId?.slice(0,8))||'—'}</div>
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="var(--amber)" stroke-width="1.5"><path d="M1 5.5h9M6 1.5l4 4-4 4"/></svg>
+      </div>`).join('')}
+    </div>`;
+  } catch(e) {
+    listEl.innerHTML = `<div class="err-box" style="font-size:12px">${e.message}</div>`;
+  }
+}
+
+async function importPBIReport(reportId, reportName, token) {
+  toast(`Importing "${reportName}"...`);
+  try {
+    const res = await fetch(`https://api.powerbi.com/v1.0/myorg/reports/${reportId}/pages`, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const { value: pages } = await res.json();
+    let summary = `Power BI Report: ${reportName}\n`;
+    summary += `Pages: ${pages?.map(p => p.displayName).join(', ') || '(unavailable)'}\n`;
+    summary += `Imported: ${new Date().toLocaleString()}\n\n`;
+    summary += `(Paste your KPIs from the report here, or describe the key metrics from each page above)`;
+    document.getElementById('metricsInput').value = summary;
+    showView('narrator');
+    toast('Report imported — add your KPIs below.', 'success');
+  } catch(e) {
+    toast('Could not fetch report pages: ' + e.message, 'error');
+  }
+}
+
+async function connectLooker() {
+  const url = document.getElementById('looker-url').value.trim();
+  const key = document.getElementById('looker-key').value.trim();
+  if (!url || !key) { toast('Enter your Looker URL and API key.', 'error'); return; }
+  try {
+    const res = await fetch(url + '/api/4.0/looks', {
+      headers: { 'Authorization': 'token ' + key }
+    });
+    if (!res.ok) throw new Error('Connection failed (HTTP ' + res.status + ')');
+    S.lookerConnected = true;
+    document.getElementById('looker-status').textContent = 'Connected';
+    document.getElementById('looker-status').className = 'conn-status connected';
+    localStorage.setItem('looker_url', url);
+    localStorage.setItem('looker_key', key);
+    toast('Looker connected!', 'success');
+  } catch(e) {
+    toast('Looker: ' + e.message + '. Check CORS settings on your Looker instance.', 'error');
+  }
+}
+
+async function handleCSVUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  let rows = [];
+  
+  try {
+    if ((file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) && typeof XLSX !== 'undefined') {
+      // Parse Excel file with XLSX library
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const data = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      rows = data.filter(row => row.length > 0).slice(0, 20);
+    } else if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+      toast('Excel library loading... Please try again in a moment.', 'info');
+      return;
+    } else {
+      // Parse CSV file
+      const text = await file.text();
+      rows = text.split('\n').slice(0, 20).map(row => 
+        row.split(',').map(v => v.trim().replace(/"/g,''))
+      );
+    }
+    
+    if (rows.length === 0) {
+      toast('File appears to be empty.', 'error');
+      return;
+    }
+    
+    let metrics = `Data from: ${file.name}\n\n`;
+    const headers = rows[0]?.map(h => String(h).trim()) || [];
+    
+    for (let i = 1; i < Math.min(rows.length, 10); i++) {
+      const vals = rows[i] || [];
+      if (vals.some(v => v)) {
+        headers.forEach((h, j) => {
+          const val = vals[j];
+          if (val !== null && val !== undefined && String(val).trim() !== '') {
+            metrics += `${h}: ${val}\n`;
+          }
+        });
+        metrics += '\n';
+      }
+    }
+    
+    document.getElementById('metricsInput').value = metrics;
+    showView('narrator');
+    toast(`${file.name} imported successfully — ${rows.length} rows found`, 'success');
+  } catch(err) {
+    console.error('File import error:', err);
+    toast(`Error importing file: ${err.message}`, 'error');
+  }
+  
+  // Reset file input
+  e.target.value = '';
+}
+
+/* ═══════════════════════════════════════════
+   SETTINGS
+═══════════════════════════════════════════ */
+function saveSupabaseConfig() {
+  const url = document.getElementById('sb-url-input').value.trim();
+  const key = document.getElementById('sb-key-input').value.trim();
+  if (!url || !key) { toast('Enter both URL and anon key.', 'error'); return; }
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  try {
+    S.supabase = supabase.createClient(url, key);
+    toast('Supabase configured! Sign in to sync your data.', 'success');
+  } catch(e) {
+    toast('Invalid Supabase config: ' + e.message, 'error');
+  }
+}
+
+function saveAnthropicKey() {
+  // API key is now configured on Vercel as an environment variable
+  // No need to save locally anymore
+  toast('✓ Configuration is server-side on Vercel', 'success');
+}
+
+/* ═══════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════ */
+function openModal(id) { const m = document.getElementById('modal-' + id); if(m){m.classList.add('open')} }
+function closeModal(id) { const m = document.getElementById('modal-' + id); if(m){m.classList.remove('open')} }
+function openUpgradeModal() { openModal('upgrade'); }
+document.querySelectorAll('.modal-overlay').forEach(el => el.addEventListener('click', e => { if(e.target===el) el.classList.remove('open'); }));
+
+/* ═══════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════ */
+function show(id, d='block') { const el=document.getElementById(id); if(el) el.style.display=d; }
+function hide(id) { const el=document.getElementById(id); if(el) el.style.display='none'; }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function stripMD(s) { return (s||'').replace(/#+\s*/g,'').replace(/\*\*/g,'').replace(/`/g,'').replace(/^- /gm,''); }
+function fmtDate(s) { return s ? new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : ''; }
+
+let toastTimer;
+function toast(msg, type='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 3000);
+}
+</script>
+</body>
+</html>
